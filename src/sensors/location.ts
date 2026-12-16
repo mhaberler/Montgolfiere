@@ -172,7 +172,19 @@ const startLocation = async () => {
     const result = await geolocation.getCurrentPosition(options);
     location.value = result;
     locationAvailable.value = true;
+  } catch (error) {
+    console.error("Error getting current position:" + error);
+    locationAvailable.value = false;
+    if (error instanceof Error) {
+      locationError.value = error.message;
+    } else {
+      locationError.value = "Unknown error";
+    }
+  }
 
+  // Start watching even if no initial fix (e.g. no GPS lock indoors):
+  // the watch delivers the first fix once one is available.
+  try {
     watchId = await Geolocation.watchPosition(
       options,
       (position: any, err: any) => {
@@ -184,18 +196,13 @@ const startLocation = async () => {
         }
         if (position) {
           location.value = position;
+          locationAvailable.value = true;
           // console.log('Updated position:', location.value);
         }
       },
     );
   } catch (error) {
-    console.error("Error getting current position:" + error);
-    locationAvailable.value = false;
-    if (error instanceof Error) {
-      locationError.value = error.message;
-    } else {
-      locationError.value = "Unknown error";
-    }
+    console.error("Error watching position:" + error);
   }
 };
 
