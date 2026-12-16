@@ -45,7 +45,7 @@
         "@leadscout/http": "^7.0.0",
         "@maxel01/vue-leaflet": "^1.0.0-beta.8",
         "@mhaberler/capacitor-barometer": "2.0.2",
-        "@mhaberler/capacitor-zeroconf-nsd": "^5.0.5",
+        "@mhaberler/capacitor-zeroconf-nsd": "^5.1.1",
         "@tailwindcss/postcss": "4.3.3",
         "@tailwindcss/vite": "4.3.3",
         "@turf/distance": "^7.4.0",
@@ -461,7 +461,7 @@
 
     "@mhaberler/capacitor-barometer": ["@mhaberler/capacitor-barometer@2.0.2", "", { "peerDependencies": { "@capacitor/core": ">=7.0.0" } }, "sha512-ZrDQsx0LRNyX0aBiy+T4BpBuy93JAGgzrtM9DaHVsZitLx66DaicTqp40BwH1HjLcrWN4/0rBNgJoyYQiRI2qQ=="],
 
-    "@mhaberler/capacitor-zeroconf-nsd": ["@mhaberler/capacitor-zeroconf-nsd@5.0.5", "", { "dependencies": { "@mhaberler/capacitor-zeroconf-nsd": "^5.0.4" }, "peerDependencies": { "@capacitor/core": ">=8.0.0", "bonjour": "^3.5.0" } }, "sha512-NcdhC9wgHCFe9RLE9SH6EfGGviO27x80PqTlV1cmWT+eGNHevlLsQzovW0yXfro0SqPWarmlO7/wl68gHbAOTw=="],
+    "@mhaberler/capacitor-zeroconf-nsd": ["@mhaberler/capacitor-zeroconf-nsd@5.1.1", "", { "peerDependencies": { "@capacitor/core": ">=8.0.0", "bonjour": "^3.5.0" } }, "sha512-akrAgmwbFfubmtAdlhi2XewmbbZZeYD43V7GD+rHg8n3aXsjU1DC0zV3XtDM6KBa27nSnVYV9H05sOVWdGfqNw=="],
 
     "@nodelib/fs.scandir": ["@nodelib/fs.scandir@2.1.5", "", { "dependencies": { "@nodelib/fs.stat": "2.0.5", "run-parallel": "^1.1.9" } }, "sha512-vq24Bq3ym5HEQm2NKCr3yXDwjc7vTsEThRDnkp2DK9p1uqLR+DHurm/NOTo0KG7HYHU7eppKZj3MyqYuMBf62g=="],
 

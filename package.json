@@ -112,7 +112,7 @@
     "@leadscout/http": "^7.0.0",
     "@maxel01/vue-leaflet": "^1.0.0-beta.8",
     "@mhaberler/capacitor-barometer": "2.0.2",
-    "@mhaberler/capacitor-zeroconf-nsd": "^5.0.5",
+    "@mhaberler/capacitor-zeroconf-nsd": "^5.1.1",
     "@tailwindcss/postcss": "4.3.3",
     "@tailwindcss/vite": "4.3.3",
     "@turf/distance": "^7.4.0",

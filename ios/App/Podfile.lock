@@ -97,7 +97,7 @@ PODS:
     - Capacitor
   - MhaberlerCapacitorBarometer (2.0.2):
     - Capacitor
-  - MhaberlerCapacitorZeroconfNsd (5.0.5):
+  - MhaberlerCapacitorZeroconfNsd (5.1.1):
     - Capacitor
   - MLImage (1.0.0-beta7)
   - MLKitBarcodeScanning (7.0.0):
@@ -296,7 +296,7 @@ SPEC CHECKSUMS:
   IONGeolocationLib: 6a7b6f76063fb1b01cfb14fae7d0f526e3c9b271
   LeadscoutHttp: 3b639e66d5e816630edb9fdf2acb7faff0ee7cb6
   MhaberlerCapacitorBarometer: 863bcd315aa25e722de2de71b74af54ed489b72c
-  MhaberlerCapacitorZeroconfNsd: 9e9d4f7a3a9f6c142696abdb2778df1d2ca96e68
+  MhaberlerCapacitorZeroconfNsd: 14067f9917422ec5a82ddfe8b60e84843ac75839
   MLImage: 2ab9c968e75f57911c16f4c9d9e8a8e9604a86a1
   MLKitBarcodeScanning: 72c6437f13a900833b400136be53a8a5d86f42fa
   MLKitCommon: 26b779f072a182c1603d4c88a101c350cac837b1
