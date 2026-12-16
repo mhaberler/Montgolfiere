@@ -132,7 +132,9 @@ async function fetchMetars(
   lon: number,
   deg: number,
 ): Promise<Metar[]> {
-  const bbox = `${lat - deg},${lon - deg},${lat + deg},${lon + deg}`;
+  // API rejects coords with >6 decimals (HTTP 400)
+  const f = (v: number) => v.toFixed(3);
+  const bbox = `${f(lat - deg)},${f(lon - deg)},${f(lat + deg)},${f(lon + deg)}`;
   const options = {
     url: `https://aviationweather.gov/api/data/metar`,
     headers: {
@@ -143,7 +145,12 @@ async function fetchMetars(
     method: "GET",
   };
   try {
-    const response: HttpResponse = await Http.get(options);
+    let response: HttpResponse = await Http.get(options);
+    // aviationweather.gov gateway returns intermittent 502s; retry a few times
+    for (let i = 0; i < 3 && response.status >= 500; i++) {
+      await new Promise((r) => setTimeout(r, 1000));
+      response = await Http.get(options);
+    }
     if (response.status !== 200) {
       throw new Error(`Network response was not ok: ${response.status}`);
     }
