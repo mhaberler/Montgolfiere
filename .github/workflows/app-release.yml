@@ -124,7 +124,9 @@ jobs:
 
   ios:
     needs: version
-    runs-on: macos-latest
+    # App Store Connect requires the iOS 27 SDK from April 2027 (ITMS-90725);
+    # macos-latest only ships up to Xcode 26.x.
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
@@ -133,6 +135,7 @@ jobs:
           xc="$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)"
           sudo xcode-select -s "$xc"
           xcodebuild -version
+          xcodebuild -version | grep -q '^Xcode 27' || { echo "Expected Xcode 27"; exit 1; }
       - name: Vite build env
         env:
           VITE_OPENAIP_KEY: ${{ secrets.VITE_OPENAIP_KEY }}
