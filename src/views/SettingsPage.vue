@@ -240,6 +240,11 @@
                       <span class="ml-2 text-xs text-gray-500"
                         >{{ airport.distance }} km</span
                       >
+                      <span
+                        v-if="airport.obsTime"
+                        class="ml-2 text-xs text-gray-500"
+                        >{{ obsAgeMinutes(airport.obsTime) }} min ago</span
+                      >
                     </div>
                     <div>
                       <span class="font-mono">QNH: {{ airport.qnh }}</span>
@@ -671,7 +676,11 @@ import DebugEkf from "@/components/DebugEkf.vue";
 import SensorAssignmentsPanel from "@/components/settings/SensorAssignmentsPanel.vue";
 import ScannerView from "@/components/ScannerView.vue";
 import { useAppLifecycle } from "@/composables/useAppLifecycle";
-import { airportQnhData, updateQnhFromLocation } from "@/process/qnh";
+import {
+  airportQnhData,
+  updateQnhFromLocation,
+  obsAgeMinutes,
+} from "@/process/qnh";
 import {
   mqttBrokerUrl,
   mqttUser,

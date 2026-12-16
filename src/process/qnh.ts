@@ -1,6 +1,7 @@
 import { locationAvailable, location } from "../sensors/location";
-import { Position } from "@capacitor/geolocation";
+import { Geolocation, Position } from "@capacitor/geolocation";
 import { manualQNHvalue, autoQNHflag } from "@/composables/useAppState";
+import { usePersistedRef } from "@/composables/usePersistedRef";
 
 import { Http, HttpResponse } from "@leadscout/http";
 import { ref, watch, watchEffect } from "vue";
@@ -9,20 +10,35 @@ import { point } from "@turf/helpers";
 
 const degrees = 2;
 const numNeighbours = 5;
+const MAX_CACHE_AGE_S = 3 * 3600; // don't start a session on an older cached QNH
+const REFRESH_MS = 30 * 60 * 1000;
+const SHOW_AGE_AFTER_MIN = 60;
 
 // Persisted QNH settings - imported directly from centralized app state
 const currentQNH = ref<number>(0);
 const currentQNHsource = ref<string>("man");
 
+interface AirportQnh {
+  icao: string;
+  site: string;
+  distance: number;
+  qnh: number;
+  obsTime: number; // METAR observation time, epoch seconds
+  lat: number;
+  lon: number;
+}
+
 // Add ref to store airport QNH data
-const airportQnhData = ref<
-  Array<{
-    icao: string;
-    site: string;
-    distance: number;
-    qnh: number;
-  }>
->([]);
+const airportQnhData = ref<AirportQnh[]>([]);
+
+// Last successful METAR list, used when fetching fails (no network in flight)
+const qnhCache = usePersistedRef<AirportQnh[]>("qnhCache", []);
+
+// Reactive clock for age labels, ticked while refresh is running
+const now = ref(Date.now());
+let lastFetchMs = 0;
+let refreshTimer: ReturnType<typeof setInterval> | null = null;
+let clockTimer: ReturnType<typeof setInterval> | null = null;
 
 // Define interface for aerodrome data
 interface Aerodrome {
@@ -225,11 +241,67 @@ const locationToQnh = async (location: Position | null) => {
   }
 };
 
+const newestObsTime = (list: AirportQnh[]): number =>
+  Math.max(0, ...list.map((a) => a.obsTime || 0));
+
+// Minutes since the METAR observation (reactive via `now`)
+const obsAgeMinutes = (obsTime: number): number =>
+  Math.max(0, Math.round((now.value / 1000 - obsTime) / 60));
+
+// Re-rank stations by distance from the current position
+const sortByDistance = (
+  list: AirportQnh[],
+  loc: Position | null | undefined,
+): AirportQnh[] => {
+  const lat = loc?.coords?.latitude;
+  const lon = loc?.coords?.longitude;
+  if (!lat || !lon) return list;
+  const here = point([lon, lat]);
+  return list
+    .map((a) => ({
+      ...a,
+      distance: Math.round(
+        distance(here, point([a.lon, a.lat]), { units: "kilometers" }),
+      ),
+    }))
+    .sort((a, b) => a.distance - b.distance);
+};
+
+// Fetch failed: keep the current list, or start from a recent cached one
+const useFallback = (loc: Position | null | undefined) => {
+  let source = airportQnhData.value;
+  if (source.length === 0) {
+    const ageS = Date.now() / 1000 - newestObsTime(qnhCache.value);
+    if (qnhCache.value.length === 0 || ageS > MAX_CACHE_AGE_S) return;
+    console.warn(`Using cached METAR QNH, ${Math.round(ageS / 60)} min old`);
+    source = qnhCache.value;
+  }
+  airportQnhData.value = sortByDistance(source, loc);
+};
+
+// No high-accuracy fix yet (e.g. no GPS lock): a network/cached position is
+// plenty to pick the nearest METAR stations.
+const coarsePosition = async (): Promise<Position | null> => {
+  try {
+    const pos = await Geolocation.getCurrentPosition({
+      enableHighAccuracy: false,
+      timeout: 15000,
+      maximumAge: 30 * 60 * 1000,
+    });
+    console.log(`QNH: using coarse position (±${pos.coords.accuracy} m)`);
+    return pos;
+  } catch (e) {
+    console.warn("QNH: no coarse position available:", e);
+    return null;
+  }
+};
+
 // New exported function that handles the retrieval and state updates
 const updateQnhFromLocation = async (
   currentLocation?: Position | null,
 ): Promise<void> => {
-  const targetLocation = currentLocation || location.value;
+  const targetLocation =
+    currentLocation || location.value || (await coarsePosition());
 
   console.log(`Updating QNH from location`);
   try {
@@ -243,31 +315,68 @@ const updateQnhFromLocation = async (
         site: metar.name || metar.icaoId, // Use name as site, fallback to ICAO ID
         distance: metar.distance || 0,
         qnh: metar.altim || 0,
+        obsTime: metar.obsTime,
+        lat: metar.lat,
+        lon: metar.lon,
       }));
+      qnhCache.value = airportQnhData.value;
+      lastFetchMs = Date.now();
 
       console.log("Airport QNH data:", airportQnhData.value);
     } else {
       console.warn(
         "No airports with METAR data found, keeping previous QNH value",
       );
-      airportQnhData.value = []; // Clear the array when no data
+      useFallback(targetLocation);
     }
   } catch (error) {
     console.error("Failed to process location for QNH:", error);
-    airportQnhData.value = []; // Clear on error
+    useFallback(targetLocation);
     throw error; // Re-throw so caller can handle if needed
   }
 };
 
-watch(locationAvailable, async (newLocationAvailable) => {
+// Non-throwing variant for timers and network-recovery hooks
+let refreshing = false;
+const refreshQnh = () => {
+  if (refreshing) return; // startup triggers overlap; one fetch is enough
+  refreshing = true;
+  updateQnhFromLocation()
+    .catch((e) => console.error("QNH refresh failed:", e))
+    .finally(() => (refreshing = false));
+};
+
+const startQnhRefresh = () => {
+  if (refreshTimer) return;
+  now.value = Date.now();
+  clockTimer = setInterval(() => (now.value = Date.now()), 60 * 1000);
+  refreshTimer = setInterval(refreshQnh, REFRESH_MS);
+  if (Date.now() - lastFetchMs > REFRESH_MS) refreshQnh();
+};
+
+const stopQnhRefresh = () => {
+  if (refreshTimer) clearInterval(refreshTimer);
+  if (clockTimer) clearInterval(clockTimer);
+  refreshTimer = clockTimer = null;
+};
+
+watch(locationAvailable, (newLocationAvailable) => {
   console.log(`newLocationAvailable: ${newLocationAvailable}`);
-  await updateQnhFromLocation();
+  // A flaky GPS toggles availability; don't refetch on every toggle
+  if (newLocationAvailable && Date.now() - lastFetchMs > 5 * 60 * 1000) {
+    refreshQnh();
+  }
 });
 
 watchEffect(() => {
   if (airportQnhData.value.length > 0 && autoQNHflag.value) {
-    currentQNH.value = airportQnhData.value[0].qnh;
-    currentQNHsource.value = airportQnhData.value[0].icao;
+    const nearest = airportQnhData.value[0];
+    const ageMin = nearest.obsTime ? obsAgeMinutes(nearest.obsTime) : 0;
+    currentQNH.value = nearest.qnh;
+    currentQNHsource.value =
+      ageMin >= SHOW_AGE_AFTER_MIN
+        ? `${nearest.icao} ${ageMin}m`
+        : nearest.icao;
   } else {
     currentQNH.value = manualQNHvalue.value;
     currentQNHsource.value = "man";
@@ -284,4 +393,8 @@ export {
   currentQNHsource,
   airportQnhData,
   updateQnhFromLocation,
+  refreshQnh,
+  startQnhRefresh,
+  stopQnhRefresh,
+  obsAgeMinutes,
 };

@@ -22,6 +22,7 @@ import { useMdnsScan } from "../composables/useMdnsScan";
 import { requestPersistentStorage } from "../composables/airspace/airspaceCache";
 import { revalidateHeld } from "../composables/airspace/useCountryData";
 import { startTimer, stopTimer } from "./ticker";
+import { refreshQnh, startQnhRefresh, stopQnhRefresh } from "../process/qnh";
 import { Share } from "@capacitor/share";
 import QRCode from "qrcode";
 // import { startScan } from "@/sensors/mdns";
@@ -91,6 +92,7 @@ const cameToForeground = async () => {
   startBarometer();
   startLocation();
   startTimer();
+  startQnhRefresh();
   if (!isWeb) {
     // Restart BLE scanning when app comes to foreground
     try {
@@ -122,6 +124,7 @@ const wentToBackground = async () => {
   console.log("App is in the background");
   stopBarometer();
   stopTimer();
+  stopQnhRefresh();
   stopLocation();
   if (!isWeb) {
     // Stop BLE scanning when app goes to background to save battery
@@ -244,6 +247,7 @@ const initializeApp = async () => {
   watch(networkStatus, (status, prev) => {
     if (status?.connected && !prev?.connected) {
       useMdnsScan().restartScan();
+      refreshQnh();
       if (preferredBroker.value?.autoConnect) {
         useMqttConnection().disconnect();
         retryTimer = setTimeout(() => connectAutomatic(), 1000);
@@ -266,6 +270,7 @@ const initializeApp = async () => {
     useMdnsScan().startScan();
   }
   startTimer();
+  startQnhRefresh();
 
   // Without this the whole origin — downloaded countries and hundreds of MB of
   // map tiles — is evictable under storage pressure, exactly when it is needed:
